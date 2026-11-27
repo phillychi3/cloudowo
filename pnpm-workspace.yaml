@@ -1,4 +1,6 @@
 packages:
-    - '.'
+  - '.'
 allowBuilds:
-    esbuild: true
+  esbuild: true
+minimumReleaseAgeExclude:
+  - eslint-config-prettier@10.1.9
