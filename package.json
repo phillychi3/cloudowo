@@ -12,7 +12,8 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "prettier --write .",
 		"lint": "prettier --check . && eslint .",
-		"sync:projects": "node scripts/sync-projects.mjs"
+		"sync:projects": "node scripts/sync-projects.mjs",
+		"sync:tweets": "node scripts/sync-tweets.mjs"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^1.4.1",
@@ -28,7 +29,7 @@
 		"globals": "^16.5.0",
 		"prettier": "^3.10.1",
 		"prettier-plugin-svelte": "^3.5.2",
-		"prettier-plugin-tailwindcss": "^0.6.14",
+		"prettier-plugin-tailwindcss": "^0.8.1",
 		"svelte": "^5.59.2",
 		"svelte-check": "^4.7.8",
 		"tailwindcss": "^4.3.5",

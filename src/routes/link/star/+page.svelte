@@ -1,299 +1,212 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Icon from '@iconify/svelte';
-
 	import { gsap } from 'gsap';
 	import { ScrollTrigger } from 'gsap/ScrollTrigger';
 	import { SplitText } from 'gsap/SplitText';
+	import { resolve } from '$app/paths';
+	import feed from '$lib/data/tweets.json';
 
-	gsap.registerPlugin(ScrollTrigger, SplitText);
-
-	let page: HTMLElement;
-	let isBooting = true;
+	type Media = {
+		type: string;
+		src: string;
+		width: number | null;
+		height: number | null;
+		alt: string;
+	};
+	type Tweet = {
+		id: string;
+		url: string;
+		text: string;
+		createdAt: string;
+		likes: number;
+		replies: number;
+		hashtags: string[];
+		media: Media[];
+	};
 
 	const pageTitle = 'WhiteCloud Linktree';
 	const pageDescription = 'Find My social links';
 	const canonicalUrl = 'https://cloudowo.com/link/star';
 	const socialImage = 'https://avatars.githubusercontent.com/u/55632143?v=4';
+	const handle = feed.screenName;
+	const profileUrl = `https://x.com/${handle}`;
 
 	const links = [
-		{
-			title: 'X',
-			url: 'https://x.com/whitecloud_kig',
-			icon: 'codicon:twitter',
-			code: 'X-306',
-			status: 'Active'
-		},
+		{ title: 'X', handle: '@whitecloud_kig', url: profileUrl, icon: 'simple-icons:x' },
 		{
 			title: 'Instagram',
+			handle: '@whitecloud_kig',
 			url: 'https://instagram.com/whitecloud_kig',
-			icon: 'carbon:logo-instagram',
-			code: 'INS-135',
-			status: 'Active'
+			icon: 'simple-icons:instagram'
 		},
 		{
 			title: 'Facebook',
+			handle: 'bai.yun',
 			url: 'https://www.facebook.com/bai.yun.610145/',
-			icon: 'carbon:logo-facebook',
-			code: 'FB-128',
-			status: 'Active'
+			icon: 'simple-icons:facebook'
 		}
 	];
 
-	const photos = [
-		{
-			title: 'A moment of silence.',
-			place: 'Taiwan',
-			src: 'https://s3.cloudowo.com/manual/GuY5fI2bwAA1hE3.jpg',
-			alt: 'Photo',
-			code: '1938401902951014622'
-		}
-	];
+	const tweets = feed.tweets as Tweet[];
+	const featured = tweets.find((t) => t.media.some((m) => m.type === 'photo'));
+	const featuredPhoto = featured?.media.find((m) => m.type === 'photo');
+	const timeline = tweets.filter((t) => t !== featured);
+
+	const pbs = (src: string, name: string) => `${src}?name=${name}`;
+	const srcset = (src: string) =>
+		`${pbs(src, 'small')} 680w, ${pbs(src, 'medium')} 1200w, ${pbs(src, 'large')} 2048w`;
+	// 直式照片最多 4:5，避免卡片過長
+	const ratio = (m: Media) => (m.width && m.height ? Math.max(m.width / m.height, 0.8) : 1);
+
+	const TOKEN = /(@[A-Za-z0-9_]+|#[\p{L}\p{N}_]+)/u;
+	// 結尾那串 hashtag 改用 chip 顯示
+	const body = (text: string) => text.replace(/(?:\s*#[\p{L}\p{N}_]+)+\s*$/u, '').trim();
+	const tokens = (text: string) =>
+		text.split(TOKEN).map((part, i) => ({ part, accent: i % 2 === 1 }));
+	const firstLine = (text: string) => body(text).split('\n')[0];
+
+	const dateFmt = new Intl.DateTimeFormat('en', {
+		month: 'short',
+		day: 'numeric',
+		year: 'numeric',
+		timeZone: 'Asia/Taipei'
+	});
+	const formatDate = (iso: string) => dateFmt.format(new Date(iso));
+
+	let root: HTMLElement;
 
 	onMount(() => {
-		let mounted = true;
-		let cleanup = () => {};
-
-		const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-		const bootTimer = window.setTimeout(
-			() => {
-				isBooting = false;
-			},
-			prefersReducedMotion ? 80 : 720
-		);
-
-		if (!page) return;
-
-		gsap.defaults({ duration: 0.78, ease: 'power3.out' });
-
+		gsap.registerPlugin(ScrollTrigger, SplitText);
 		const mm = gsap.matchMedia();
 
 		mm.add(
-			{
-				reduceMotion: '(prefers-reduced-motion: reduce)',
-				noReduceMotion: '(prefers-reduced-motion: no-preference)'
+			'(prefers-reduced-motion: reduce)',
+			() => {
+				gsap.set('[data-reveal]', { autoAlpha: 1 });
 			},
-			(context) => {
-				if (!mounted || !page) return;
+			root
+		);
 
-				const { reduceMotion } = context.conditions as {
-					reduceMotion: boolean;
-					noReduceMotion: boolean;
-				};
+		mm.add(
+			'(prefers-reduced-motion: no-preference)',
+			() => {
+				gsap.set('[data-reveal]', { autoAlpha: 1 });
 
-				const refresh = () => ScrollTrigger.refresh();
-				const images = Array.from(page.querySelectorAll<HTMLImageElement>('img'));
-				const splitTexts: SplitText[] = [];
-
-				images.forEach((image) => {
-					if (!image.complete) {
-						image.addEventListener('load', refresh, { once: true });
-					}
-				});
-
-				if (reduceMotion) {
-					gsap.set('.motion-item, .link-card, .photo-card', {
-						y: 0,
-						scale: 1,
-						clearProps: 'transform'
-					});
-
-					requestAnimationFrame(refresh);
-
-					return () => {
-						images.forEach((image) => image.removeEventListener('load', refresh));
-						splitTexts.forEach((split) => split.revert());
-					};
-				}
-
-				gsap.from('.motion-item', {
-					y: 18,
-					stagger: 0.08,
-					delay: 0.12,
-					overwrite: true,
-					clearProps: 'transform'
-				});
-
-				const codeScrambleIntervals: number[] = [];
-
-				const revealCode = (el: HTMLElement, delay = 40) => {
-					const finalText = el.dataset.code || '';
-					if (!finalText) return;
-
-					const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
-					const originalChars = finalText.split('');
-					let iterations = 0;
-					const total = originalChars.length;
-					const maxIterations = 12;
-
-					const interval = window.setInterval(() => {
-						let result = '';
-
-						for (let j = 0; j < total; j++) {
-							if (j < iterations * (total / maxIterations)) {
-								result += originalChars[j];
-							} else if (originalChars[j] === ' ') {
-								result += ' ';
-							} else {
-								result += chars.charAt(Math.floor(Math.random() * chars.length));
-							}
-						}
-
-						el.textContent = result;
-						iterations++;
-
-						if (iterations > maxIterations) {
-							window.clearInterval(interval);
-							el.textContent = finalText;
-						}
-					}, delay);
-				};
-
-				document.querySelectorAll<HTMLElement>('.card-index').forEach((el, i) => {
-					const finalText = el.dataset.code || '';
-					if (!finalText) return;
-
-					const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
-
-					codeScrambleIntervals[i] = window.setInterval(
-						() => {
-							el.textContent = finalText
-								.split('')
-								.map((char) => {
-									if (char === ' ') return ' ';
-									return chars.charAt(Math.floor(Math.random() * chars.length));
-								})
-								.join('');
+				// ── 開場 ──
+				const name = SplitText.create('.name-line', { type: 'chars' });
+				const intro = gsap.timeline({ defaults: { ease: 'expo.out', duration: 1.2 } });
+				intro
+					.from('.topbar > *', { y: -14, opacity: 0, stagger: 0.08, duration: 0.9 }, 0)
+					.from(
+						'.hero-photo',
+						{
+							clipPath: 'inset(100% 0% 0% 0% round 28px)',
+							duration: 1.6,
+							ease: 'expo.inOut',
+							clearProps: 'clipPath'
 						},
-						40 + i * 15
-					);
-				});
+						0
+					)
+					.from('.hero-photo img', { scale: 1.3, duration: 2.4 }, 0.15)
+					.from(name.chars, { yPercent: 115, stagger: 0.035, duration: 1.15 }, 0.3)
+					.from(
+						'.soft-in',
+						{ y: 18, opacity: 0, filter: 'blur(10px)', stagger: 0.08, clearProps: 'filter' },
+						0.6
+					)
+					.from('.link-row', { y: 26, opacity: 0, stagger: 0.07, duration: 1 }, 0.75)
+					.from('.photo-caption', { y: 18, opacity: 0, duration: 1 }, 1.1);
 
-				gsap.from('.link-card', {
-					y: 28,
-					stagger: { each: 0.07, from: 'start' },
-					delay: 0.28,
-					overwrite: true,
-					clearProps: 'transform',
-					onComplete: () => {
-						document.querySelectorAll<HTMLElement>('.card-index').forEach((el, i) => {
-							window.clearInterval(codeScrambleIntervals[i]);
-							revealCode(el, 40 + i * 15);
-						});
+				// ── 捲動 ──
+				gsap.to('.hero-photo img', {
+					yPercent: 9,
+					ease: 'none',
+					scrollTrigger: {
+						trigger: '.hero-photo',
+						start: 'top top',
+						end: 'bottom top',
+						scrub: true
 					}
 				});
 
-				gsap.set('.photo-card', { y: 42, scale: 0.985 });
-				document.fonts.ready.then(() => {
-					if (!mounted || !page) return;
+				const title = SplitText.create('.feed-title', { type: 'words', mask: 'words' });
+				gsap
+					.timeline({ scrollTrigger: { trigger: '.feed-head', start: 'top 85%', once: true } })
+					.from(title.words, { yPercent: 110, stagger: 0.08, duration: 1.1, ease: 'expo.out' })
+					.from('.feed-head .soft-scroll', { y: 14, opacity: 0, stagger: 0.08 }, 0.2);
 
-					const containers = gsap.utils.toArray<HTMLElement>('.split-container');
-
-					containers.forEach((container) => {
-						const text = container.querySelector<HTMLElement>('.split');
-
-						if (!text) return;
-
-						gsap.set(text, { opacity: 1 });
-
-						SplitText.create(text, {
-							type: 'words,lines',
-							mask: 'lines',
-							linesClass: 'line',
-							autoSplit: true,
-							onSplit: (instance) => {
-								return gsap.from(instance.lines, {
-									yPercent: 120,
-									stagger: 0.1,
-									scrollTrigger: {
-										trigger: container,
-										scrub: true,
-										start: 'clamp(top 75%)',
-										end: 'clamp(bottom 35%)'
-									}
-								});
-							}
-						});
-					});
-				});
-				ScrollTrigger.batch('.photo-card', {
-					start: 'top 82%',
+				gsap.set('.post', { y: 56, opacity: 0 });
+				ScrollTrigger.batch('.post', {
+					start: 'top 92%',
 					once: true,
 					onEnter: (cards) => {
 						gsap.to(cards, {
 							y: 0,
-							scale: 1,
-							stagger: 0.12,
+							opacity: 1,
+							stagger: 0.1,
+							duration: 1.1,
+							ease: 'expo.out',
 							overwrite: true
 						});
-
 						cards.forEach((card) => {
-							const title = card.querySelector<HTMLElement>('.photo-title');
-
-							if (!title || title.dataset.splitReady === 'true') return;
-
-							title.dataset.splitReady = 'true';
-
-							const split = new SplitText(title, {
-								type: 'chars, words',
-								charsClass: 'split-char'
-							});
-
-							splitTexts.push(split);
-
-							gsap.from(split.chars, {
-								yPercent: 115,
-								opacity: 0,
-								rotateX: -70,
-								transformOrigin: '50% 100%',
-								stagger: 0.025,
-								duration: 0.72,
-								ease: 'back.out(1.7)'
-							});
+							const img = card.querySelector('img');
+							if (img) gsap.from(img, { scale: 1.18, duration: 1.6, ease: 'expo.out' });
 						});
 					}
 				});
 
-				gsap.utils.toArray<HTMLElement>('.photo-card').forEach((card) => {
-					const image = card.querySelector('img');
+				// 圖片載入後高度會變，重新計算觸發點
+				const refresh = () => ScrollTrigger.refresh();
+				const images = Array.from(root.querySelectorAll('img'));
+				images.forEach((img) => img.complete || img.addEventListener('load', refresh));
 
-					if (!image) return;
+				// ── 游標互動（只在滑鼠裝置）──
+				const offs: Array<() => void> = [];
+				if (window.matchMedia('(pointer: fine)').matches) {
+					// 卡片邊框跟著游標微微亮起
+					root.querySelectorAll<HTMLElement>('.post').forEach((card) => {
+						const move = (e: PointerEvent) => {
+							const r = card.getBoundingClientRect();
+							card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+							card.style.setProperty('--my', `${e.clientY - r.top}px`);
+						};
+						card.addEventListener('pointermove', move);
+						offs.push(() => card.removeEventListener('pointermove', move));
+					});
 
-					gsap.fromTo(
-						image,
-						{ yPercent: -7, scale: 1.08 },
-						{
-							yPercent: 7,
-							scale: 1.08,
-							ease: 'none',
-							scrollTrigger: {
-								trigger: card,
-								start: 'top bottom',
-								end: 'bottom top',
-								scrub: 0.85
-							}
-						}
-					);
-				});
-
-				requestAnimationFrame(refresh);
+					const frame = root.querySelector<HTMLElement>('.hero-photo');
+					const inner = frame?.querySelector<HTMLElement>('.photo-tilt');
+					if (frame && inner) {
+						const rx = gsap.quickTo(inner, 'rotationX', { duration: 0.8, ease: 'power3' });
+						const ry = gsap.quickTo(inner, 'rotationY', { duration: 0.8, ease: 'power3' });
+						const tilt = (e: PointerEvent) => {
+							const r = frame.getBoundingClientRect();
+							ry(((e.clientX - r.left) / r.width - 0.5) * 7);
+							rx(((e.clientY - r.top) / r.height - 0.5) * -7);
+						};
+						const reset = () => {
+							rx(0);
+							ry(0);
+						};
+						frame.addEventListener('pointermove', tilt);
+						frame.addEventListener('pointerleave', reset);
+						offs.push(() => {
+							frame.removeEventListener('pointermove', tilt);
+							frame.removeEventListener('pointerleave', reset);
+						});
+					}
+				}
 
 				return () => {
-					images.forEach((image) => image.removeEventListener('load', refresh));
-					splitTexts.forEach((split) => split.revert());
+					images.forEach((img) => img.removeEventListener('load', refresh));
+					offs.forEach((off) => off());
 				};
 			},
-			page
+			root
 		);
 
-		cleanup = () => mm.revert();
-
-		return () => {
-			mounted = false;
-			window.clearTimeout(bootTimer);
-			cleanup();
-		};
+		return () => mm.revert();
 	});
 </script>
 
@@ -313,394 +226,806 @@
 	<meta name="twitter:title" content={pageTitle} />
 	<meta name="twitter:description" content={pageDescription} />
 	<meta name="twitter:image" content={socialImage} />
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+	<link
+		rel="stylesheet"
+		href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Instrument+Serif:ital@0;1&display=swap"
+	/>
+	{#if featuredPhoto}
+		<link rel="preload" as="image" href={pbs(featuredPhoto.src, 'medium')} />
+	{/if}
+	<!-- 有 JS 時先把要動畫的元素藏起來，避免 SSR 內容閃一下 -->
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+	{@html '<script>document.documentElement.classList.add("star-js")</script>'}
 </svelte:head>
 
-<main bind:this={page} class="star-page relative min-h-screen overflow-x-hidden text-[var(--ink)]">
-	{#if isBooting}
-		<div
-			class="boot-screen fixed inset-0 z-20 grid place-items-center p-6"
-			aria-label="Loading WhiteCloud links"
-		>
-			<div
-				class="boot-panel relative box-border w-[min(520px,calc(100vw_-_32px))] rounded-[2px] border border-[rgba(244,247,242,0.2)] bg-[rgba(9,12,13,0.96)] p-5 shadow-[0_24px_70px_rgba(0,0,0,0.36)]"
-			>
-				<div
-					class="boot-topline flex justify-between gap-4 font-mono text-xs font-extrabold tracking-normal text-[var(--med)] uppercase"
-				>
-					<span>PHARMACORE NODE</span>
-					<span>WCL-033</span>
-				</div>
-				<div class="boot-mark grid min-h-[104px] place-items-center" aria-hidden="true">
-					<div class="biohazard-symbol"></div>
-				</div>
-				<div class="boot-readout">
-					<p
-						class="m-0 font-mono text-xs font-extrabold tracking-normal text-[var(--muted)] uppercase"
-					>
-						STERILE LINK TERMINAL
-					</p>
-					<h2
-						class="m-0 text-[4.5rem] leading-[0.9] font-black text-[var(--ink)] max-[640px]:text-[3.25rem]"
-					>
-						Whitecloud
-					</h2>
-				</div>
-				<div
-					class="boot-progress my-6 mb-4 h-1 overflow-hidden border border-[rgba(244,247,242,0.28)] bg-white/5"
-					aria-hidden="true"
-				>
-					<span class="block h-full w-full origin-left"></span>
-				</div>
-				<div class="barcode h-8 opacity-[0.42]" aria-hidden="true"></div>
-			</div>
-		</div>
-	{/if}
+<main bind:this={root} class="star">
+	<div class="grain" aria-hidden="true"></div>
 
-	<div
-		class="pointer-events-none fixed inset-[18px] z-[1] border border-[rgba(244,247,242,0.045)]"
-		aria-hidden="true"
-	></div>
-	<div
-		class="pointer-events-none fixed top-0 bottom-0 left-0 z-[1] w-px bg-[rgba(217,244,58,0.42)] opacity-50 max-[900px]:hidden"
-		aria-hidden="true"
-	></div>
-	<div
-		class="pointer-events-none fixed top-0 right-0 bottom-0 z-[1] w-px bg-[rgba(217,244,58,0.42)] opacity-50 max-[900px]:hidden"
-		aria-hidden="true"
-	></div>
+	<header class="topbar shell">
+		<a class="me" href={resolve('/')} data-reveal>
+			<img src={socialImage} alt="" width="32" height="32" />
+			<span>星雲 <span class="dim">/ WhiteCloud</span></span>
+		</a>
+	</header>
 
-	<section
-		class="hero-shell relative z-[2] mx-auto grid min-h-screen w-[calc(100%_-_32px)] max-w-[1180px] content-start gap-[26px] pt-7 pb-14 max-[640px]:w-[calc(100%_-_44px)] max-[640px]:pt-[18px]"
-	>
-		<div
-			class="profile-chip motion-item grid w-fit max-w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border border-[var(--line)] bg-[rgba(232,238,225,0.92)] p-2.5 text-[#050607] [border-left:3px_solid_var(--med)]"
-		>
-			<img
-				src="https://avatars.githubusercontent.com/u/55632143?v=4"
-				alt="WhiteCloud avatar"
-				class="size-[54px] border border-[#050607] object-cover contrast-[1.08] grayscale"
-			/>
-			<div class="min-w-0">
-				<p class="m-0 text-[15px] leading-none font-black">maintainer</p>
-				<span class="mt-[5px] block text-[13px] leading-tight text-[rgba(5,6,7,0.68)]"
-					>sleep / dream / eat</span
-				>
-			</div>
+	<section class="hero shell">
+		<div class="hero-copy">
+			<p class="eyebrow soft-in" data-reveal>Kigurumi · sleep / dream / eat</p>
+			<h1 class="name" data-reveal>
+				<span class="name-line">White</span>
+				<span class="name-line italic">Cloud</span>
+			</h1>
+			<p class="tagline soft-in" data-reveal>A kiger, and also half a photographer.</p>
+
+			<nav class="links" aria-label="Social links">
+				{#each links as link (link.title)}
+					<a class="link-row" href={link.url} target="_blank" rel="noreferrer" data-reveal>
+						<span class="link-icon"><Icon icon={link.icon} /></span>
+						<span class="link-text">
+							<span class="link-title">{link.title}</span>
+							<span class="link-handle">{link.handle}</span>
+						</span>
+						<span class="arrow" aria-hidden="true">
+							<Icon icon="lucide:arrow-up-right" class="a1" />
+							<Icon icon="lucide:arrow-up-right" class="a2" />
+						</span>
+					</a>
+				{/each}
+			</nav>
 		</div>
 
-		<div class="grid">
-			<div class="grid min-w-0 gap-3.5">
-				<div
-					class="system-strip motion-item flex w-fit flex-wrap gap-1.5 font-mono text-[11px] font-black tracking-normal text-[var(--muted)] uppercase max-[640px]:text-[10px]"
-				>
-					<span
-						class="border border-[rgba(244,247,242,0.16)] bg-[rgba(244,247,242,0.035)] px-[9px] py-1.5"
-					>
-						RH-0 / PERSONAL TERMINAL
-					</span>
-					<span class="border border-[rgba(62,230,208,0.42)] px-[9px] py-1.5 text-[var(--med)]">
-						ACCESS ONLINE
-					</span>
+		{#if featured && featuredPhoto}
+			<figure class="hero-photo" data-reveal>
+				<div class="photo-tilt">
+					<img
+						src={pbs(featuredPhoto.src, 'medium')}
+						srcset={srcset(featuredPhoto.src)}
+						sizes="(max-width: 900px) 100vw, 46vw"
+						alt={featuredPhoto.alt || firstLine(featured.text)}
+						width={featuredPhoto.width}
+						height={featuredPhoto.height}
+						fetchpriority="high"
+					/>
 				</div>
-				<h1
-					class="motion-item m-0 max-w-full text-[5.65rem] leading-[0.78] font-black tracking-normal uppercase max-[900px]:text-[4.7rem] max-[640px]:text-[2.95rem] max-[360px]:text-[2.45rem]"
-				>
-					WhiteCloud
-				</h1>
-				<p
-					class="hero-text motion-item m-0 max-w-[640px] text-[1.2rem] leading-[1.55] text-[var(--muted)] max-[640px]:max-w-[34ch] max-[640px]:text-base"
-				>
-					Is a kiger <br />and also half a photographer
-				</p>
-			</div>
-		</div>
-
-		<div class="link-grid grid grid-cols-3 gap-3 max-[900px]:grid-cols-2 max-[640px]:grid-cols-1">
-			{#each links as link (link.title)}
 				<a
-					class="link-card relative grid min-h-[184px] grid-rows-[auto_1fr_auto] gap-4 overflow-hidden rounded-[2px] border border-[rgba(244,247,242,0.14)] bg-[rgba(12,15,16,0.94)] p-4 text-[var(--ink)] no-underline transition duration-200 hover:-translate-y-[5px] hover:border-[rgba(62,230,208,0.48)] hover:bg-[rgba(17,20,21,0.98)] focus-visible:-translate-y-[5px] focus-visible:border-[rgba(62,230,208,0.48)] focus-visible:bg-[rgba(17,20,21,0.98)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--hazard)] max-[640px]:min-h-[178px]"
-					href={link.url}
-					target={link.url.startsWith('http') ? '_blank' : undefined}
-					rel={link.url.startsWith('http') ? 'noreferrer' : undefined}
+					class="photo-caption"
+					href={`https://x.com/${handle}/status/${featured.id}`}
+					target="_blank"
+					rel="noreferrer"
 				>
-					<span
-						class="card-index w-fit border border-[rgba(62,230,208,0.58)] bg-[rgba(62,230,208,0.06)] px-[7px] py-[5px] font-mono text-[11px] font-black tracking-normal text-[var(--med)] uppercase"
-						data-code={link.code}
-					>
-						{link.code}
+					<span class="caption-text">{firstLine(featured.text)}</span>
+					<span class="caption-meta">
+						<Icon icon="lucide:heart" />
+						{featured.likes}
+						<span class="dot">·</span>
+						{formatDate(featured.createdAt)}
 					</span>
-					<span
-						class="card-icon absolute top-[42px] right-4 grid size-[42px] place-items-center border border-[rgba(244,247,242,0.18)] text-[var(--med)]"
-						aria-hidden="true"
-					>
-						<Icon icon={link.icon} class="size-6" />
-					</span>
-					<span class="card-copy grid max-w-[calc(100%_-_66px)] gap-2.5 self-end">
-						<h3
-							class="card-title m-0 text-[2.05rem] leading-[0.92] font-black text-[var(--ink)] max-[640px]:text-[2rem]"
-							data-title={link.title}
-						>
-							{link.title}
-						</h3>
-					</span>
-					<span
-						class="card-footer flex items-center justify-between gap-2.5 border-t border-[rgba(244,247,242,0.14)] pt-3 font-mono text-[11px] font-black tracking-normal text-[var(--med)] uppercase"
-					>
-						<span>{link.status}</span>
-						<Icon icon="lucide:arrow-up-right" class="size-[18px]" aria-hidden="true" />
-					</span>
-					<span
-						class="card-barcode absolute top-3.5 right-3.5 h-3 w-[74px] opacity-[0.22]"
-						aria-hidden="true"
-					></span>
+				</a>
+			</figure>
+		{/if}
+	</section>
+
+	<section class="feed shell" aria-labelledby="feed-title">
+		<div class="feed-head">
+			<p class="eyebrow soft-scroll">Latest on X</p>
+			<h2 id="feed-title" class="feed-title">Recent <em>moments</em></h2>
+			<div class="feed-actions soft-scroll">
+				<a class="follow" href={profileUrl} target="_blank" rel="noreferrer">
+					<Icon icon="simple-icons:x" />
+					Follow @{handle}
+				</a>
+				<span class="dim">Synced {formatDate(feed.syncedAt)}</span>
+			</div>
+		</div>
+
+		<div class="posts">
+			{#each timeline as tweet (tweet.id)}
+				{@const media = tweet.media[0]}
+				{@const text = body(tweet.text)}
+				<a
+					class="post"
+					href={`https://x.com/${handle}/status/${tweet.id}`}
+					target="_blank"
+					rel="noreferrer"
+					data-reveal
+				>
+					{#if media}
+						<figure class="post-media" style:aspect-ratio={ratio(media)}>
+							<img
+								src={pbs(media.src, 'small')}
+								srcset={srcset(media.src)}
+								sizes="(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 380px"
+								alt={media.alt || firstLine(tweet.text)}
+								width={media.width}
+								height={media.height}
+								loading="lazy"
+							/>
+							{#if media.type !== 'photo'}
+								<span class="badge"><Icon icon="lucide:play" /></span>
+							{:else if tweet.media.length > 1}
+								<span class="badge">1 / {tweet.media.length}</span>
+							{/if}
+						</figure>
+					{/if}
+					<div class="post-body">
+						{#if text}
+							<p class="post-text" class:big={!media}>
+								{#each tokens(text) as tok, i (i)}{#if tok.accent}<span class="tag">{tok.part}</span
+										>{:else}{tok.part}{/if}{/each}
+							</p>
+						{/if}
+						{#if tweet.hashtags.length}
+							<ul class="chips">
+								{#each tweet.hashtags.slice(0, 4) as tag (tag)}
+									<li>#{tag}</li>
+								{/each}
+							</ul>
+						{/if}
+						<footer class="post-meta">
+							<time datetime={tweet.createdAt}>{formatDate(tweet.createdAt)}</time>
+							<span><Icon icon="lucide:heart" />{tweet.likes}</span>
+						</footer>
+					</div>
 				</a>
 			{/each}
+
+			<a class="post post-cta" href={profileUrl} target="_blank" rel="noreferrer" data-reveal>
+				<Icon icon="simple-icons:x" class="cta-logo" />
+				<p class="cta-title">More moments<br /><em>on X</em></p>
+				<span class="cta-handle">
+					@{handle}
+					<Icon icon="lucide:arrow-right" />
+				</span>
+			</a>
 		</div>
 	</section>
 
-	<section
-		class="photo-section relative z-[2] mx-auto w-[calc(100%_-_32px)] max-w-[1180px] pt-[70px] pb-[90px] max-[640px]:w-[calc(100%_-_44px)] max-[640px]:pt-[42px]"
-		aria-label="Photo showcase"
-	>
-		<div class="section-heading split-container mb-6 grid gap-2.5">
-			<div class="split">
-				<p class="m-0 font-mono text-xs font-black tracking-normal text-[var(--med)] uppercase">
-					Observation Log
-				</p>
-				<h2
-					class="m-0 max-w-[11ch] text-[4.8rem] leading-[0.78] font-black tracking-normal uppercase max-[640px]:text-[3rem]"
-				>
-					Photo Showcase
-				</h2>
-			</div>
-			<div class="section-scanline h-px w-[min(100%,680px)]" aria-hidden="true"></div>
-		</div>
-
-		<div class="photo-stack grid gap-[18px]">
-			{#each photos as photo, index (photo.title)}
-				<article
-					class="photo-card relative min-h-[72vh] overflow-hidden rounded-[2px] border border-[rgba(244,247,242,0.2)] bg-[#07090a] max-[640px]:min-h-[68vh]"
-				>
-					<div class="photo-frame absolute inset-0 overflow-hidden">
-						<img
-							src={photo.src}
-							alt={photo.alt}
-							loading={index === 0 ? 'eager' : 'lazy'}
-							class="h-[86vh] min-h-[620px] w-full object-cover transition-[filter] duration-[260ms] ease-in-out max-[640px]:h-[76vh] max-[640px]:min-h-[520px]"
-						/>
-					</div>
-					<div
-						class="photo-overlay absolute inset-x-0 bottom-0 z-[2] flex items-end justify-between gap-5 border-t border-[rgba(244,247,242,0.18)] bg-[rgba(5,6,7,0.72)] p-[22px] max-[640px]:grid max-[640px]:gap-3 max-[640px]:p-4"
-					>
-						<div>
-							<p
-								class="mt-0 mb-[9px] font-mono text-xs font-black tracking-normal text-[var(--med)] uppercase"
-							>
-								{String(index + 1).padStart(2, '0')} / {photo.code}
-							</p>
-							<h3
-								class="photo-title m-0 text-[4rem] leading-[0.9] font-black text-[var(--ink)] max-[640px]:text-[2.4rem]"
-							>
-								{photo.title}
-							</h3>
-						</div>
-						<span
-							class="text-right font-mono text-xs font-black tracking-normal text-[var(--med)] uppercase max-[640px]:text-left"
-						>
-							{photo.place}
-						</span>
-					</div>
-					<div
-						class="absolute top-4 right-4 z-[3] h-0.5 w-[118px] bg-[rgba(62,230,208,0.72)]"
-						aria-hidden="true"
-					></div>
-				</article>
-			{/each}
-		</div>
-	</section>
+	<footer class="foot shell">
+		<span>© {new Date().getFullYear()} WhiteCloud</span>
+		<a href={resolve('/')}>cloudowo.com</a>
+	</footer>
 </main>
 
 <style>
 	:global(body) {
 		margin: 0;
-		background: #050607;
+		background: #0b0a0c;
 	}
 
-	.star-page {
-		--ink: #f4f7f2;
-		--muted: #9ba3a3;
-		--line: rgba(244, 247, 242, 0.13);
-		--hazard: #d9f43a;
-		--med: #3ee6d0;
+	:global(html.star-js) .star [data-reveal] {
+		visibility: hidden;
+		/* 萬一 JS 出錯，3 秒後還是會顯示 */
+		animation: failsafe 0s linear 3s forwards;
+	}
+
+	@keyframes failsafe {
+		to {
+			visibility: visible;
+		}
+	}
+
+	.star {
+		--bg: #0b0a0c;
+		--paper: #f2ede4;
+		--ink: #f2ede4;
+		--ink-dark: #121014;
+		--muted: rgba(242, 237, 228, 0.56);
+		--faint: rgba(242, 237, 228, 0.32);
+		--line: rgba(242, 237, 228, 0.12);
+		--card: rgba(242, 237, 228, 0.04);
+		--accent: #e7b97f;
+		--ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+		--serif: 'Instrument Serif', 'Noto Serif TC', 'Songti TC', serif;
+
+		position: relative;
+		min-height: 100vh;
+		overflow-x: clip;
+		color: var(--ink);
 		background:
-			linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 56px 56px,
-			linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px) 0 0 / 56px 56px,
-			linear-gradient(145deg, #070809 0%, #111415 52%, #070809 100%);
-		font-family:
-			Inter,
-			ui-sans-serif,
-			system-ui,
-			-apple-system,
-			BlinkMacSystemFont,
-			'Segoe UI',
-			sans-serif;
+			radial-gradient(1200px 700px at 85% -10%, rgba(231, 185, 127, 0.09), transparent 60%),
+			radial-gradient(900px 600px at -10% 40%, rgba(140, 150, 230, 0.06), transparent 60%),
+			var(--bg);
+		font-family: Geist, 'PingFang TC', 'Noto Sans TC', ui-sans-serif, system-ui, sans-serif;
+		-webkit-font-smoothing: antialiased;
 	}
 
-	.star-page::before {
-		content: '';
+	:global(.star ::selection) {
+		background: var(--accent);
+		color: var(--ink-dark);
+	}
+
+	.shell {
+		position: relative;
+		z-index: 2;
+		width: min(1200px, calc(100% - 48px));
+		margin-inline: auto;
+	}
+
+	.dim {
+		color: var(--muted);
+	}
+
+	.eyebrow {
+		margin: 0;
+		font-size: 13px;
+		letter-spacing: 0.02em;
+		color: var(--accent);
+	}
+
+	/* ── 背景 ── */
+	.grain {
 		position: fixed;
 		inset: 0;
-		z-index: 0;
-		pointer-events: none;
-		background:
-			linear-gradient(transparent 0 49%, rgba(62, 230, 208, 0.035) 50%, transparent 51%),
-			repeating-linear-gradient(90deg, transparent 0 27px, rgba(255, 255, 255, 0.018) 27px 28px);
-		background-size:
-			100% 14px,
-			100% 100%;
-		mix-blend-mode: screen;
-		opacity: 0.28;
-	}
-
-	:global(.star-page ::selection) {
-		background: var(--hazard);
-		color: #050607;
-	}
-
-	.boot-screen {
-		background:
-			linear-gradient(135deg, rgba(62, 230, 208, 0.08), transparent 36%),
-			linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 40px 40px,
-			#050607;
-		animation: boot-fade 0.28s ease 0.54s forwards;
-	}
-
-	.biohazard-symbol {
-		position: relative;
-		width: 54px;
-		aspect-ratio: 1;
-		border: 1px solid rgba(62, 230, 208, 0.76);
-		border-radius: 2px;
-		animation: none;
-	}
-
-	.biohazard-symbol::before {
-		content: '';
-		position: absolute;
-		inset: 12px;
-		border: 1px solid rgba(244, 247, 242, 0.58);
-		border-radius: 50%;
-	}
-
-	.boot-progress span {
-		background: linear-gradient(90deg, var(--med), var(--hazard));
-		animation: boot-load 0.86s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-	}
-
-	.barcode {
-		background: repeating-linear-gradient(
-			90deg,
-			var(--ink) 0 2px,
-			transparent 2px 5px,
-			var(--ink) 5px 7px,
-			transparent 7px 13px,
-			var(--ink) 13px 14px,
-			transparent 14px 19px
-		);
-	}
-
-	.link-card::before {
-		content: '';
-		position: absolute;
-		inset: 0 0 auto;
-		height: 2px;
-		background: rgba(62, 230, 208, 0.9);
-	}
-
-	.card-barcode {
-		background: repeating-linear-gradient(
-			90deg,
-			rgba(244, 247, 242, 0.84) 0 1px,
-			transparent 1px 4px,
-			rgba(244, 247, 242, 0.84) 4px 6px,
-			transparent 6px 10px
-		);
-	}
-
-	.section-scanline {
-		background: repeating-linear-gradient(
-			90deg,
-			rgba(62, 230, 208, 0.8) 0 80px,
-			transparent 80px 96px,
-			rgba(244, 247, 242, 0.2) 96px 160px,
-			transparent 160px 176px
-		);
-	}
-
-	.photo-frame::before {
-		content: '';
-		position: absolute;
-		inset: 0;
 		z-index: 1;
-		background:
-			linear-gradient(90deg, rgba(5, 6, 7, 0.52), transparent 42% 72%, rgba(5, 6, 7, 0.48)),
-			linear-gradient(180deg, transparent 52%, rgba(5, 6, 7, 0.86));
 		pointer-events: none;
+		opacity: 0.07;
+		mix-blend-mode: overlay;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 	}
 
-	.photo-frame img {
-		filter: grayscale(0.58) contrast(1.05) saturate(0.9);
+	/* ── 頂列 ── */
+	.topbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		padding-block: 24px;
+		font-size: 14px;
 	}
 
-	.photo-card:hover .photo-frame img {
-		filter: grayscale(0) contrast(1) saturate(1);
+	.me {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		color: inherit;
+		text-decoration: none;
 	}
 
-	@keyframes boot-load {
-		from {
-			transform: scaleX(0.04);
+	.me img {
+		width: 32px;
+		height: 32px;
+		border-radius: 50%;
+		object-fit: cover;
+		outline: 1px solid var(--line);
+	}
+
+	/* ── Hero ── */
+	.hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+		align-items: center;
+		gap: clamp(32px, 6vw, 96px);
+		min-height: calc(100svh - 80px);
+		padding-block: 24px 72px;
+	}
+
+	.hero-copy {
+		display: grid;
+		gap: 22px;
+	}
+
+	.name {
+		margin: 0;
+		font-family: var(--serif);
+		font-weight: 400;
+		font-size: clamp(4.5rem, 12vw, 10.5rem);
+		line-height: 0.86;
+		letter-spacing: -0.035em;
+	}
+
+	.name-line {
+		display: block;
+		overflow: clip;
+		padding: 0 0.1em 0.08em;
+		margin: 0 -0.1em -0.08em;
+	}
+
+	.name-line.italic {
+		font-style: italic;
+		color: var(--accent);
+		padding-left: 0.55em;
+	}
+
+	.tagline {
+		margin: 0;
+		max-width: 32ch;
+		font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+		line-height: 1.55;
+		color: var(--muted);
+	}
+
+	/* 連結列：hover 時整列反白 */
+	.links {
+		display: grid;
+		margin-top: 14px;
+		border-bottom: 1px solid var(--line);
+	}
+
+	.link-row {
+		position: relative;
+		isolation: isolate;
+		display: grid;
+		grid-template-columns: 44px minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 16px;
+		padding: 16px 6px;
+		border-top: 1px solid var(--line);
+		color: inherit;
+		text-decoration: none;
+		transition: color 0.45s var(--ease);
+	}
+
+	.link-row::before {
+		content: '';
+		position: absolute;
+		inset: -1px -14px;
+		z-index: -1;
+		border-radius: 18px;
+		background: var(--paper);
+		opacity: 0;
+		transform: scale(0.96, 0.6);
+		transition:
+			opacity 0.45s var(--ease),
+			transform 0.55s var(--ease);
+	}
+
+	.link-row:hover,
+	.link-row:focus-visible {
+		color: var(--ink-dark);
+		outline: none;
+	}
+
+	.link-row:hover::before,
+	.link-row:focus-visible::before {
+		opacity: 1;
+		transform: none;
+	}
+
+	.link-icon {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		border: 1px solid var(--line);
+		border-radius: 50%;
+		font-size: 17px;
+		transition:
+			border-color 0.45s var(--ease),
+			transform 0.6s var(--ease);
+	}
+
+	.link-row:hover .link-icon {
+		border-color: rgba(18, 16, 20, 0.18);
+		transform: rotate(-8deg);
+	}
+
+	.link-text {
+		display: flex;
+		align-items: baseline;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	.link-title {
+		font-family: var(--serif);
+		font-size: 1.9rem;
+		line-height: 1;
+	}
+
+	.link-handle {
+		overflow: hidden;
+		font-size: 14px;
+		color: var(--faint);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		transition: color 0.45s var(--ease);
+	}
+
+	.link-row:hover .link-handle {
+		color: rgba(18, 16, 20, 0.55);
+	}
+
+	/* 箭頭：舊的往右上飛出、新的從左下補進 */
+	.arrow {
+		position: relative;
+		display: grid;
+		width: 22px;
+		height: 22px;
+		overflow: hidden;
+		font-size: 22px;
+	}
+
+	.arrow :global(svg) {
+		grid-area: 1 / 1;
+		transition: transform 0.55s var(--ease);
+	}
+
+	.arrow :global(.a2) {
+		transform: translate(-110%, 110%);
+	}
+
+	.link-row:hover .arrow :global(.a1) {
+		transform: translate(110%, -110%);
+	}
+
+	.link-row:hover .arrow :global(.a2) {
+		transform: none;
+	}
+
+	/* 主照片 */
+	.hero-photo {
+		position: relative;
+		margin: 0;
+		perspective: 1200px;
+	}
+
+	.photo-tilt {
+		overflow: hidden;
+		aspect-ratio: 4 / 5;
+		max-height: 80svh;
+		border-radius: 28px;
+		background: #1a171c;
+		box-shadow: 0 40px 120px -40px rgba(0, 0, 0, 0.8);
+		transform-style: preserve-3d;
+		will-change: transform;
+	}
+
+	.photo-tilt img {
+		display: block;
+		width: 100%;
+		height: 112%;
+		margin-top: -6%;
+		object-fit: cover;
+	}
+
+	.photo-caption {
+		position: absolute;
+		right: 16px;
+		bottom: 16px;
+		left: 16px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 12px 16px;
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		border-radius: 16px;
+		background: rgba(18, 16, 20, 0.45);
+		backdrop-filter: blur(18px) saturate(1.4);
+		-webkit-backdrop-filter: blur(18px) saturate(1.4);
+		color: var(--ink);
+		font-size: 14px;
+		text-decoration: none;
+		transition: background 0.4s var(--ease);
+	}
+
+	.photo-caption:hover {
+		background: rgba(18, 16, 20, 0.7);
+	}
+
+	.caption-text {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.caption-meta {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		gap: 6px;
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* ── 動態牆 ── */
+	.feed {
+		padding-block: 72px 96px;
+	}
+
+	.feed-head {
+		display: grid;
+		gap: 14px;
+		margin-bottom: 40px;
+	}
+
+	.feed-title {
+		margin: 0;
+		font-family: var(--serif);
+		font-weight: 400;
+		font-size: clamp(3rem, 7vw, 5.5rem);
+		line-height: 0.95;
+		letter-spacing: -0.03em;
+	}
+
+	.feed-title em {
+		color: var(--accent);
+	}
+
+	.feed-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px 18px;
+		font-size: 14px;
+	}
+
+	.follow {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		padding: 10px 16px;
+		border-radius: 999px;
+		background: var(--paper);
+		color: var(--ink-dark);
+		font-weight: 500;
+		text-decoration: none;
+		transition: transform 0.4s var(--ease);
+	}
+
+	.follow:hover {
+		transform: translateY(-2px);
+	}
+
+	.posts {
+		columns: 3 300px;
+		column-gap: 18px;
+	}
+
+	.post {
+		position: relative;
+		display: block;
+		break-inside: avoid;
+		margin-bottom: 18px;
+		/* 不能 overflow: hidden，否則 ::after 疊在邊框上的那圈光會被裁掉 */
+		border: 1px solid var(--line);
+		border-radius: 22px;
+		/* 只用 background-color，漸層放 background-image，hover 才能平滑過渡 */
+		background-color: var(--card);
+		color: inherit;
+		text-decoration: none;
+		transition:
+			border-color 0.4s var(--ease),
+			background-color 0.4s var(--ease),
+			translate 0.5s var(--ease);
+	}
+
+	/* 只有邊框被照亮，不做整片光暈 */
+	.post::after {
+		content: '';
+		position: absolute;
+		inset: -1px;
+		z-index: 2;
+		padding: 1px;
+		border-radius: inherit;
+		background: radial-gradient(
+			160px circle at var(--mx, 50%) var(--my, 0),
+			rgba(242, 237, 228, 0.5),
+			transparent 100%
+		);
+		-webkit-mask:
+			linear-gradient(#000 0 0) content-box,
+			linear-gradient(#000 0 0);
+		-webkit-mask-composite: xor;
+		mask:
+			linear-gradient(#000 0 0) content-box exclude,
+			linear-gradient(#000 0 0);
+		mask-composite: exclude;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.5s var(--ease);
+	}
+
+	.post:hover::after {
+		opacity: 1;
+	}
+
+	.post:focus-visible {
+		border-color: rgba(242, 237, 228, 0.4);
+	}
+
+	.post:hover,
+	.post:focus-visible {
+		background-color: rgba(242, 237, 228, 0.07);
+		translate: 0 -4px;
+		outline: none;
+	}
+
+	.post-media {
+		position: relative;
+		margin: 0;
+		overflow: hidden;
+		border-radius: 21px 21px 0 0;
+		background: #1a171c;
+	}
+
+	.post-media img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		transition: scale 0.9s var(--ease);
+	}
+
+	.post:hover .post-media img {
+		scale: 1.04;
+	}
+
+	.badge {
+		position: absolute;
+		top: 12px;
+		right: 12px;
+		display: inline-flex;
+		align-items: center;
+		padding: 5px 10px;
+		border-radius: 999px;
+		background: rgba(18, 16, 20, 0.55);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
+		font-size: 12px;
+	}
+
+	.post-body {
+		display: grid;
+		gap: 14px;
+		padding: 18px 20px 18px;
+	}
+
+	.post-text {
+		display: -webkit-box;
+		margin: 0;
+		overflow: hidden;
+		font-size: 15px;
+		line-height: 1.65;
+		white-space: pre-line;
+		-webkit-line-clamp: 6;
+		line-clamp: 6;
+		-webkit-box-orient: vertical;
+	}
+
+	.post-text.big {
+		font-size: 1.25rem;
+		line-height: 1.5;
+		-webkit-line-clamp: 10;
+		line-clamp: 10;
+	}
+
+	.tag {
+		color: var(--accent);
+	}
+
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.chips li {
+		padding: 4px 10px;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		color: var(--muted);
+		font-size: 12px;
+	}
+
+	.post-meta {
+		display: flex;
+		justify-content: space-between;
+		color: var(--faint);
+		font-size: 13px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.post-meta span {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.post-cta {
+		display: grid;
+		gap: 28px;
+		padding: 26px;
+		background-image: linear-gradient(160deg, rgba(231, 185, 127, 0.16), rgba(231, 185, 127, 0.02));
+	}
+
+	.post-cta :global(.cta-logo) {
+		font-size: 22px;
+	}
+
+	.cta-title {
+		margin: 0;
+		font-family: var(--serif);
+		font-size: 2.6rem;
+		line-height: 0.98;
+	}
+
+	.cta-title em {
+		color: var(--accent);
+	}
+
+	.cta-handle {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--muted);
+		font-size: 14px;
+	}
+
+	.cta-handle :global(svg) {
+		transition: transform 0.5s var(--ease);
+	}
+
+	.post-cta:hover .cta-handle :global(svg) {
+		transform: translateX(6px);
+	}
+
+	/* ── 頁尾 ── */
+	.foot {
+		display: flex;
+		justify-content: space-between;
+		padding-block: 28px 40px;
+		border-top: 1px solid var(--line);
+		color: var(--faint);
+		font-size: 13px;
+	}
+
+	.foot a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.foot a:hover {
+		color: var(--ink);
+	}
+
+	/* ── RWD ── */
+	@media (max-width: 900px) {
+		.hero {
+			grid-template-columns: 1fr;
+			min-height: 0;
+			padding-top: 32px;
 		}
-		to {
-			transform: scaleX(1);
-		}
-	}
 
-	@keyframes boot-fade {
-		to {
-			opacity: 0;
-			visibility: hidden;
+		.photo-tilt {
+			aspect-ratio: 4 / 4.4;
 		}
 	}
 
 	@media (max-width: 640px) {
-		.star-page {
-			background:
-				linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 28px 28px,
-				linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px) 0 0 / 28px 28px,
-				linear-gradient(145deg, #050607 0%, #111516 52%, #050607 100%);
+		.shell {
+			width: calc(100% - 32px);
+		}
+
+		.topbar {
+			padding-block: 18px;
+			font-size: 13px;
+		}
+
+		.link-title {
+			font-size: 1.6rem;
+		}
+
+		.photo-tilt {
+			border-radius: 22px;
+		}
+
+		.feed {
+			padding-top: 40px;
 		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		*,
-		*::before,
-		*::after {
+		.star *,
+		.star *::before,
+		.star *::after {
 			animation-duration: 0.001ms !important;
-			animation-iteration-count: 1 !important;
-			scroll-behavior: auto !important;
 			transition-duration: 0.001ms !important;
 		}
-
-		.boot-screen {
-			animation-delay: 0.04s;
-		}
-	}
-
-	.split {
-		opacity: 0;
-	}
-
-	:global(.line) {
-		overflow: hidden;
 	}
 </style>
