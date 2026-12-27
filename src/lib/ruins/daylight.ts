@@ -103,12 +103,12 @@ export function lightAt(hour: number, restored: boolean): Light {
 	};
 }
 
-/** 網址帶 ?hour=14.5 可以預覽任何時刻 */
+/** 台灣時間（UTC+8，沒有日光節約）；網址帶 ?hour=14.5 可以預覽任何時刻 */
 export function currentHour(): number {
 	const q = parseFloat(new URLSearchParams(location.search).get('hour') ?? '');
 	if (Number.isFinite(q)) return q;
-	const d = new Date();
-	return d.getHours() + d.getMinutes() / 60;
+	const d = new Date(Date.now() + 8 * 3600_000);
+	return d.getUTCHours() + d.getUTCMinutes() / 60;
 }
 
 // 遠處吃比較多環境光

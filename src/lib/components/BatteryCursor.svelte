@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { quest } from '$lib/ruins/quest.svelte';
+	import { town } from '$lib/town/town.svelte';
 	import BatterySprite from './BatterySprite.svelte';
 
 	let x = $state(0);
@@ -11,16 +12,17 @@
 			x = e.clientX;
 			y = e.clientY;
 		};
+
 		const key = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') quest.cancel();
+			if (e.key === 'Escape' && town.layer === 'screen') quest.cancel();
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerdown', move);
-		window.addEventListener('keydown', key);
+		window.addEventListener('keyup', key);
 		return () => {
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerdown', move);
-			window.removeEventListener('keydown', key);
+			window.removeEventListener('keyup', key);
 		};
 	});
 </script>
@@ -55,8 +57,8 @@
 
 	.toast {
 		position: fixed;
-		right: 16px;
-		bottom: 16px;
+		right: calc(var(--bezel) + 10px);
+		bottom: calc(var(--bezel-bottom) + 10px);
 		z-index: 10000;
 		max-width: calc(100vw - 32px);
 		padding: 8px 14px;

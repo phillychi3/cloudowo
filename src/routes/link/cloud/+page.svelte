@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Icon from '@iconify/svelte';
+	import { services } from '$lib/links';
 
 	import { gsap } from 'gsap';
 
@@ -11,105 +12,6 @@
 	const pageDescription = 'All services hosted by WhiteCloud';
 	const canonicalUrl = 'https://cloudowo.com/link/cloud';
 	const socialImage = 'https://avatars.githubusercontent.com/u/55632143?v=4';
-
-	const services = [
-		{
-			title: 'Main',
-			description: '主站',
-			url: 'https://cloudowo.com/',
-			icon: 'carbon:home',
-			code: 'MAIN-001',
-			status: 'Online'
-		},
-		{
-			title: 'Blog',
-			description: '部落格',
-			url: 'https://blog.cloudowo.com/',
-			icon: 'carbon:blog',
-			code: 'BLOG-002',
-			status: 'Online'
-		},
-		{
-			title: 'Nothing',
-			description: 'Discord Bot',
-			url: 'https://nothing.cloudowo.com/',
-			icon: 'ic:baseline-discord',
-			code: 'BOT-003',
-			status: 'Online'
-		},
-		{
-			title: 'DDHelper',
-			description: 'Vtuber Live List',
-			url: 'https://ddhelper.cloudowo.com/',
-			icon: 'carbon:video',
-			code: 'DD-004',
-			status: 'Online'
-		},
-		{
-			title: 'Tools',
-			description: '工具箱',
-			url: 'https://tool.cloudowo.com/',
-			icon: 'carbon:tools',
-			code: 'TOOL-005',
-			status: 'Online'
-		},
-		{
-			title: 'RTPic',
-			description: '返圖系統',
-			url: 'https://rtpic.cloudowo.com/',
-			icon: 'carbon:image-search',
-			code: 'RT-006',
-			status: 'Online'
-		},
-		{
-			title: 'Photo',
-			description: '圖片展示系統',
-			url: 'https://photo.cloudowo.com/',
-			icon: 'carbon:camera',
-			code: 'PIC-007',
-			status: 'Online'
-		},
-		{
-			title: 'Pack',
-			description: '旅行系統',
-			url: 'https://pack.cloudowo.com/',
-			icon: 'lucide:luggage',
-			code: 'PACK-008',
-			status: 'Online'
-		},
-		{
-			title: 'MyGO',
-			description: 'MyGO!!!!!',
-			url: 'https://mygo.xn--op5a.tw/',
-			icon: 'carbon:music',
-			code: 'MYGO-009',
-			status: 'Online'
-		},
-		{
-			title: '雲起始頁',
-			description: '雲.tw',
-			url: 'https://xn--op5a.tw/',
-			icon: 'carbon:cloud',
-			code: 'CLD-010',
-			status: 'Online'
-		},
-		{
-			title: '白雲?',
-			description: '?',
-			url: 'https://xn--9wy.xn--op5a.tw/',
-			icon: 'carbon:cloud-satellite',
-			code: 'WC-011',
-			status: 'Online'
-		},
-		{
-			title: 'Kiglist',
-			description: 'Kigurumi List',
-			url: 'https://kiglist.org',
-			icon: 'carbon:list-boxes',
-			code: 'KIG-012',
-			status: 'Online'
-		}
-	];
 
 	onMount(() => {
 		let mounted = true;

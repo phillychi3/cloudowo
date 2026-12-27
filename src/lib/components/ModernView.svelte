@@ -32,6 +32,7 @@
 	];
 
 	let tab = $state<Tab>('home');
+	let desktop: HTMLDivElement;
 	let canvas: HTMLCanvasElement;
 
 	let vw = $state(0);
@@ -146,8 +147,9 @@
 	const defaultPos = () => ({ x: vw * 0.06, y: vh * 0.12 });
 
 	function layout() {
-		vw = window.innerWidth;
-		vh = window.innerHeight;
+		// 桌面被顯示器外框往內縮，不能用整個視窗的大小
+		vw = desktop.clientWidth;
+		vh = desktop.clientHeight;
 		scale = Math.max(3, Math.round(Math.max(vw, vh) / 320));
 		const lw = Math.ceil(vw / scale);
 		lh = Math.ceil(vh / scale);
@@ -226,7 +228,7 @@
 	/>
 </svelte:head>
 
-<div class="desktop modern-ui">
+<div class="desktop modern-ui" bind:this={desktop}>
 	<section
 		class="window"
 		class:dragging
@@ -278,7 +280,7 @@
 <style>
 	.desktop {
 		position: fixed;
-		inset: 0;
+		inset: var(--bezel) var(--bezel) var(--bezel-bottom);
 		overflow: hidden;
 		pointer-events: none;
 		font-family: 'Maple Mono NF CN', 'JetBrains Mono', ui-monospace, monospace;

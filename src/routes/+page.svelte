@@ -7,6 +7,9 @@
 	import { quest } from '$lib/ruins/quest.svelte';
 	import { era } from '$lib/era.svelte';
 	import ModernView from '$lib/components/ModernView.svelte';
+	import MonitorFrame from '$lib/components/MonitorFrame.svelte';
+	import TownLayers from '$lib/components/TownLayers.svelte';
+	import { town } from '$lib/town/town.svelte';
 	import TimeWarp from '$lib/components/TimeWarp.svelte';
 
 	let currentTime = '';
@@ -42,6 +45,7 @@
 
 	onMount(() => {
 		era.load();
+		const leaveTown = town.start();
 
 		function updateTime() {
 			const now = new Date();
@@ -59,6 +63,7 @@
 
 		return () => {
 			clearInterval(timeInterval);
+			leaveTown();
 		};
 	});
 
@@ -151,6 +156,7 @@
 	<script src="https://cdn.jsdelivr.net/npm/rss-parser@3.13.0/dist/rss-parser.min.js"></script>
 </svelte:head>
 
+<div class="site" inert={town.layer !== 'screen'}>
 <RuinedCity restored={era.current === 'modern'} />
 
 {#if era.current === 'modern'}
@@ -349,6 +355,10 @@
 {/if}
 
 <TimeWarp />
+<MonitorFrame />
+</div>
+
+<TownLayers friends={Friends} />
 
 <style>
 	@import url('https://fontsapi.zeoseven.com/442/main/result.css');

@@ -26,3 +26,30 @@ html.warp-hide-ui :is(.crt, .server-ruin, .modern-ui, .toast) {
 html[data-era='modern'] .era-ruins {
 	display: none;
 }
+
+
+:root {
+	--bezel: 18px;
+	--bezel-bottom: 40px;
+}
+
+@media (max-width: 767px) {
+	:root {
+		--bezel: 8px;
+		--bezel-bottom: 44px;
+	}
+}
+
+.era-ruins {
+	padding: var(--bezel) var(--bezel) var(--bezel-bottom);
+}
+
+
+html[data-layer] {
+	overflow: hidden;
+	background: #000;
+}
+
+html[data-layer] .site {
+	visibility: hidden;
+}

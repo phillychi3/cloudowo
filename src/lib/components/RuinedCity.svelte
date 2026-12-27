@@ -4,6 +4,7 @@
 	import { applyLight, currentHour, lightAt, toneOf } from '$lib/ruins/daylight';
 	import { createActors, type Put } from '$lib/ruins/actors';
 	import { createFlyers } from '$lib/ruins/flyers';
+	import { town } from '$lib/town/town.svelte';
 	import { era, type Sweep } from '$lib/era.svelte';
 
 	let { restored = false }: { restored?: boolean } = $props();
@@ -52,7 +53,7 @@
 		const put = putOn(ctx);
 		const putSky = putOn(skyCtx);
 
-		// 已穿越的訪客在 era.load() 之前就要畫全盛版，避免先閃一下廢墟
+
 		const isRestored = () => restored || document.documentElement.dataset.era === 'modern';
 
 		function drawSweep(sw: Sweep, now: number) {
@@ -65,7 +66,7 @@
 			const k = Math.min(1, Math.max(0, (now - sw.start) / sw.ms));
 			const p = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
 			const forward = sw.dir === 'forward';
-			// 往前：由下往上重建；回去：由上往下崩壞
+
 			const line = Math.round(forward ? h * (1 - p) : h * p);
 
 			if (current) baseCtx.putImageData(current, 0, 0);
@@ -103,7 +104,7 @@
 		function build() {
 			const vw = window.innerWidth;
 			const vh = window.innerHeight;
-			// 以長邊約 320 像素為基準，維持粗顆粒的像素感
+
 			const scale = Math.max(3, Math.round(Math.max(vw, vh) / 320));
 			w = Math.ceil(vw / scale);
 			h = Math.ceil(vh / scale);
@@ -117,7 +118,7 @@
 				c.style.width = `${w * scale}px`;
 				c.style.height = `${h * scale}px`;
 			}
-			// 飛行物用更細的像素，約 2 個螢幕像素一格
+
 			const K = Math.max(2, Math.round(scale / 2));
 			sky.width = w * K;
 			sky.height = h * K;
@@ -131,7 +132,7 @@
 			frame(performance.now());
 		}
 
-		// 依當地時間重新打光；一分鐘的變化很小，不需要每幀算
+
 		function relight() {
 			if (!city) return;
 			tone = toneOf(lightAt(currentHour(), city.scene.restored));
@@ -154,11 +155,12 @@
 		};
 		window.addEventListener('resize', onResize);
 
-		// 平常約 15fps 保留像素動畫的頓挫感；重建掃描時全速，掃描線才順
+
 		let raf = 0;
 		let lastDraw = 0;
 		const loop = (t: number) => {
 			raf = requestAnimationFrame(loop);
+			if (town.layer !== 'screen') return;
 			if (!era.sweep && (reduceMotion || t - lastDraw < 66)) return;
 			lastDraw = t;
 			frame(t);

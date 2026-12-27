@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { renderServer, type ServerState } from '$lib/ruins/server';
 	import { quest } from '$lib/ruins/quest.svelte';
+	import { town } from '$lib/town/town.svelte';
 	import { era } from '$lib/era.svelte';
 
 	const H = 80;
@@ -74,7 +75,7 @@
 		let lastDraw = 0;
 		const loop = (now: number) => {
 			raf = requestAnimationFrame(loop);
-			if (now - lastDraw < 100) return;
+			if (town.layer !== 'screen' || now - lastDraw < 100) return;
 			lastDraw = now;
 			draw(now);
 		};

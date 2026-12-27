@@ -53,13 +53,13 @@ const BAYER = [
 export const dither = (x: number, y: number) => (BAYER[y & 3][x & 3] + 0.5) / 16;
 
 // 不消耗 rng 的穩定雜湊，全盛版額外的細節用它決定，構圖才不會跟廢墟版錯開
-const hash = (x: number, y: number) => {
+export const hash = (x: number, y: number) => {
 	let h = Math.imul(x * 374761393 + y * 668265263, 1274126177);
 	h ^= h >>> 13;
 	return ((Math.imul(h, 1274126177) ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
-function mulberry32(seed: number) {
+export function mulberry32(seed: number) {
 	let a = seed | 0;
 	return () => {
 		a = (a + 0x6d2b79f5) | 0;

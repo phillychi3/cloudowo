@@ -5,7 +5,10 @@ declare global {
 		// interface Error {}
 		// interface Locals {}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			inside?: import('$lib/town/places').PlaceId;
+			item?: string;
+		}
 		// interface Platform {}
 	}
 }

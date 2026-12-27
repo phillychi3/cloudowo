@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Icon from '@iconify/svelte';
+	import { photos, socials as links } from '$lib/links';
 
 	import { gsap } from 'gsap';
 	import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -15,40 +16,6 @@
 	const pageDescription = 'Find My social links';
 	const canonicalUrl = 'https://cloudowo.com/link/star';
 	const socialImage = 'https://avatars.githubusercontent.com/u/55632143?v=4';
-
-	const links = [
-		{
-			title: 'X',
-			url: 'https://x.com/whitecloud_kig',
-			icon: 'codicon:twitter',
-			code: 'X-306',
-			status: 'Active'
-		},
-		{
-			title: 'Instagram',
-			url: 'https://instagram.com/whitecloud_kig',
-			icon: 'carbon:logo-instagram',
-			code: 'INS-135',
-			status: 'Active'
-		},
-		{
-			title: 'Facebook',
-			url: 'https://www.facebook.com/bai.yun.610145/',
-			icon: 'carbon:logo-facebook',
-			code: 'FB-128',
-			status: 'Active'
-		}
-	];
-
-	const photos = [
-		{
-			title: 'A moment of silence.',
-			place: 'Taiwan',
-			src: 'https://s3.cloudowo.com/manual/GuY5fI2bwAA1hE3.jpg',
-			alt: 'Photo',
-			code: '1938401902951014622'
-		}
-	];
 
 	onMount(() => {
 		let mounted = true;

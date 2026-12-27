@@ -9,6 +9,11 @@
 				if (localStorage.getItem('cloudowo:era') === 'modern')
 					document.documentElement.dataset.era = 'modern';
 			} catch {}
+			if (
+				/^\/([a-z-]+\/?)?$/.test(location.pathname) &&
+				/^#(base|power|board|radio|theater|black|sewer)$/.test(location.hash)
+			)
+				document.documentElement.dataset.layer = 'street';
 		</script>
 		%sveltekit.head%
 	</head>
